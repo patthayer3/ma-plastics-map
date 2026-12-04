@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Massachusetts plastics map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, editorial campaign working tool
+   IDEA: a state atlas page you mark up by hand, one layer at a time
+   PICTURE: all 351 cities and towns, shaded by the chosen layer, overlays on top
+   COLOUR and TYPE: navy ink, purple for restricts, gold for unverified, rose for key players, Poppins
+   LAYOUT: finding, layer bar, large map with side panel, summary table */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#12161f);--ink:light-dark(#1d2b4f,#e6e9f2);--mut:light-dark(#5d6680,#9aa3b8);--rule:light-dark(#d9dce5,#2c3343);--yes:light-dark(#5b3a8c,#9c7ad1);--no:light-dark(#eeedf3,#252b39);--chk:light-dark(#c99a2e,#d9ad48);--line:light-dark(#fff,#12161f);--cty:light-dark(#1d2b4f,#c9cfdf);--rose:light-dark(#9b3a52,#e07a93);--sea:light-dark(#f6f7fa,#0e1119)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Poppins,system-ui,sans-serif;overflow-x:clip}
+h1{font-weight:500;font-size:clamp(24px,3.2vw,38px);line-height:1.08;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--yes);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding:22px max(3vw,16px) 10px;border-bottom:1px solid var(--rule)}
+.sub{color:var(--mut);margin:6px 0 0;font-size:15px;max-width:80ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:flex-end;padding:12px max(3vw,16px);border-bottom:1px solid var(--rule)}
+.grp{display:flex;flex-direction:column;gap:4px}.grp>span{font-size:13px;color:var(--mut)}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:none;padding:8px 12px;min-height:42px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.find input{border:1px solid var(--rule);border-radius:6px;padding:8px 10px;width:180px;background:var(--bg);font-size:16px;min-height:42px}
+details.ov{position:relative}details.ov summary{list-style:none;border:1px solid var(--rule);border-radius:6px;padding:8px 12px;min-height:42px;cursor:pointer;font-size:14px;display:flex;align-items:center;gap:6px}
+details.ov summary::-webkit-details-marker{display:none}
+.town.fo{opacity:.12}.town.fm{stroke:var(--ink);stroke-width:1.6;stroke-opacity:1}#map.hlon .town.fo{opacity:.08}
+.fp{min-width:300px}.fp .fr{display:grid;grid-template-columns:120px 1fr;gap:8px;align-items:center;font-size:14px;padding:4px 0}.fp select,.fp input[type=number]{font:inherit;font-size:14px;border:1px solid var(--rule);border-radius:5px;padding:3px 6px;background:var(--bg);width:100%}.fp .two{display:flex;gap:6px;align-items:center}.fp .two input{width:70px}.fp .chk{display:flex;gap:10px;flex-wrap:wrap}.fp .chk label{padding:0}
+#sum th.so{cursor:pointer;white-space:nowrap}#sum th.so:hover{text-decoration:underline}
+.ovp{position:absolute;z-index:5;top:48px;left:0;background:var(--bg);border:1px solid var(--rule);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.15);padding:10px 14px;min-width:270px}
+.ovp label{display:flex;gap:8px;align-items:center;font-size:14px;padding:4px 0;cursor:pointer}.ovp input{width:17px;height:17px;accent-color:var(--ink)}
+.sw{display:inline-block;width:18px;height:0;border-top:3px solid}
+</style>
+<header class="top">
+  <h1 id="title">Massachusetts plastics restrictions</h1>
+  <p class="sub">All 351 cities and towns. Pick a layer, click a town for details, right-click (or long-press) a town to fill in a restriction you know about.</p>
+</header>
+<div class="bar">
+  <div class="grp"><span>Restrictions</span><div class="seg" id="segR"></div></div>
+  <div class="grp"><span>Context and politics</span><div class="seg" id="segC"></div></div>
+  <div class="grp" id="hmg" hidden><span>Target rule</span><div class="seg" id="segH"></div></div>
+  <div class="grp"><span>Filter</span><details class="ov" id="fdet"><summary id="fsum">Filter towns ▾</summary><div class="ovp fp" id="fp"></div></details></div>
+  <div class="grp"><span>Overlays</span><details class="ov"><summary>Watersheds and counties ▾</summary><div class="ovp" id="ovp"></div></details></div>
+  <form class="find grp" id="find"><span>Find a town, House district or rep</span><input id="q" list="names" placeholder="Hudson, 3rd Middlesex, Hogan" autocomplete="off" aria-label="Find a town, House district or representative" style="width:260px"><datalist id="names"></datalist></form>
+</div>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) 320px;border-bottom:1px solid var(--rule)}
+.mapw{position:relative;background:var(--sea);height:min(74vh,720px);min-height:420px;overflow:hidden;touch-action:none}
+#map{position:absolute;inset:0;width:100%;height:100%;cursor:grab;user-select:none}#map.drag{cursor:grabbing}
+.town{stroke:var(--line);stroke-width:.35;vector-effect:non-scaling-stroke;cursor:pointer}
+.town:hover{stroke:var(--ink);stroke-width:1.4}.town.sel{stroke:var(--rose);stroke-width:2.4}
+.town.hl{stroke-opacity:.6}#map.hlon .town:not(.hl){opacity:.35}
+.drow{cursor:pointer}.drow:hover td{background:var(--no)}.lnk{border:0;background:none;padding:0;color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit}
+.hdo{fill:none;stroke:var(--ink);stroke-width:1.3;vector-effect:non-scaling-stroke;pointer-events:none;stroke-linejoin:round}
+#map.hmode .town{stroke-opacity:.25}#map.hlon .hdo{stroke-opacity:.3}
+.hdsel{fill:none;stroke:var(--rose);stroke-width:4;vector-effect:non-scaling-stroke;pointer-events:none;stroke-linejoin:round}.hdhalo{fill:none;stroke:var(--bg);stroke-width:8;vector-effect:non-scaling-stroke;pointer-events:none;stroke-linejoin:round}
+.legend b{font-weight:600;font-size:11.5px}#map.hmode .town:hover{stroke-opacity:1}
+.hdlb{fill:var(--ink);font-weight:600;pointer-events:none;text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-linejoin:round}
+.legend select{font-size:13px;border:1px solid var(--rule);border-radius:5px;padding:3px 6px;background:var(--bg);margin-left:6px}
+.tt td{padding:5px 6px 5px 0;font-size:13px}.tt .pill{font-size:11px;padding:1px 6px}
+.cty{fill:none;stroke:var(--cty);stroke-width:1.2;vector-effect:non-scaling-stroke;pointer-events:none}
+.wso{fill:none;stroke-width:2.6;vector-effect:non-scaling-stroke;pointer-events:none;stroke-linejoin:round}
+.lbl{fill:var(--ink);pointer-events:none;text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:.8px;stroke-opacity:.85}
+.clbl{font-weight:600;fill:var(--cty);pointer-events:none;text-anchor:middle;opacity:.35}
+.zoom{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:44px;height:44px;border:1px solid var(--rule);background:var(--bg);border-radius:6px;font-size:20px;cursor:pointer}
+.legend{position:absolute;left:12px;bottom:12px;max-height:calc(100% - 24px);overflow:auto;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 9px;font-size:11.5px;line-height:1.3;display:flex;flex-direction:column;gap:1px;max-width:210px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;margin-right:5px;border:1px solid var(--rule)}
+.side{border-left:1px solid var(--rule);padding:16px 18px;display:flex;flex-direction:column;gap:10px;overflow:auto;max-height:min(74vh,720px)}
+.side h2{font-weight:500;font-size:24px;margin:0;line-height:1.1}.meta{color:var(--mut);font-size:14px;margin:4px 0 0}
+.side h3{font-size:14px;font-weight:600;margin:8px 0 0}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--rule);font-size:15px}
+.row small{grid-column:1/-1;color:var(--mut);font-size:13px}
+.pill{font-size:12px;padding:2px 8px;border-radius:20px;white-space:nowrap;align-self:start}
+.pill.y{background:var(--yes);color:#fff}.pill.n{border:1px solid var(--rule)}.pill.c{background:var(--chk);color:#1d2b4f}.pill.k,.pill.o{background:var(--rose);color:#fff}.pill.r{background:#7a8299;color:#fff}.pill.p{background:color-mix(in srgb,var(--chk) 45%,var(--no))}
+.ed{color:var(--rose)}.hint{color:var(--mut);font-size:14px}
+.menu{position:fixed;z-index:10;background:var(--bg);border:1px solid var(--rule);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:6px;min-width:230px;display:none}
+.menu .h{font-size:13px;color:var(--mut);padding:6px 10px 2px}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;min-height:38px;border-radius:5px;cursor:pointer;font-size:15px}
+.menu button:hover,.menu button:focus-visible{background:var(--no)}
+@media(max-width:860px){.main{grid-template-columns:1fr}.side{border-left:0;border-top:1px solid var(--rule);max-height:none}.mapw{height:60vh}}
+</style>
+<div class="main">
+  <div class="mapw">
+    <svg id="map" viewBox="0 0 1520 730" role="img" aria-label="Map of Massachusetts cities and towns">
+      <defs><pattern id="hatchY" patternUnits="userSpaceOnUse" width="2.4" height="2.4" patternTransform="rotate(45)"><rect width="2.4" height="2.4" style="fill:var(--no)"/><rect width="1.2" height="2.4" style="fill:var(--yes)"/></pattern><pattern id="hatchN" patternUnits="userSpaceOnUse" width="2.4" height="2.4" patternTransform="rotate(45)"><rect width="2.4" height="2.4" style="fill:var(--no)"/><rect width=".5" height="2.4" style="fill:var(--mut)"/></pattern></defs><g id="vp"><g id="towns"></g><g id="ctys"></g><g id="hdg"></g><g id="wsg"></g><g id="clbls"></g><g id="lbls"></g><g id="hdl"></g><g id="hdsel"></g></g>
+    </svg>
+    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zre" aria-label="Reset view" style="font-size:14px">⤢</button></div>
+    <div class="legend" id="legend"></div>
+    <p id="load" class="hint" style="position:absolute;left:16px;top:10px;margin:0">Loading 351 towns…</p>
+  </div>
+  <aside class="side" id="side" aria-live="polite"><div><h2>Pick a town</h2><p class="meta">Click any town on the map, or search above.</p></div></aside>
+</div>
+<div class="menu" id="menu" role="menu"></div>
+
+<style>
+.low{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);padding:26px max(3vw,16px) 36px}
+.low h3{font-weight:500;font-size:19px;margin:0 0 10px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-weight:500;text-align:left;color:var(--mut);font-size:13px;border-bottom:1px solid var(--rule);padding:6px 8px 6px 0}
+td{border-bottom:1px solid var(--rule);padding:7px 8px 7px 0;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mb{height:8px;background:var(--no);border-radius:4px;overflow:hidden;min-width:50px;margin-top:7px}.mb i{display:block;height:100%;background:var(--yes)}
+.btn{border:1px solid var(--rule);background:var(--bg);border-radius:6px;padding:8px 14px;min-height:44px;cursor:pointer;font-size:15px;margin-right:8px}
+.src{color:var(--mut);font-size:13px;padding:0 max(3vw,16px) 30px;max-width:115ch}
+.scroll{overflow-x:auto;max-height:520px;overflow-y:auto}
+@media(max-width:860px){.low{grid-template-columns:1fr}}
+</style>
+<section class="low">
+  <div><h3 id="sumh">By county</h3><div class="scroll"><table id="sum"></table></div></div>
+  <div><h3>Your marks</h3><p class="hint" id="nomarks">None yet. Right-click a town on the map to fill in a restriction.</p><ul id="edits" style="font-size:15px;padding-left:18px"></ul>
+    <p><button class="btn" id="copy" hidden>Copy marks</button><button class="btn" id="clear" hidden>Clear all marks</button> <span id="copied" class="hint"></span></p></div>
+</section>
+<p class="src">Sources: Sierra Club Massachusetts lists for polystyrene (May 2025), plastic bags (through Oct 2024), bottled water (June 2024) and food ware rules; town records and news for nips and black plastic; the outreach tracker for the 36 SuAsCo towns; 2020 Census population and form of government (Wikipedia list of Massachusetts municipalities); commercial share of assessed value from DLS FY2026 levies by class, converted with FY2025 tax rates; 2026 governor results by town read from a results map you supplied (winner and share band only, not vote counts); House districts from the Secretary of the Commonwealth (2022 lines), members as of 2026; district outlines are built from the town outlines, so towns split among districts are striped and the lines inside cities are not drawn; district coverage counts a split town's residents evenly across its districts; watershed town lists from the state (Charles, Nashua, Millers), watershed associations, Mass Rivers Alliance and USGS; the Chicopee list is partly compiled from its subbasins. Town outlines were traced from a county town map and are approximate, especially around Boston.</p>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R={p:'Polystyrene',k:'Black plastic',b:'Plastic bags',wt:'Bottled water',ni:'Nips',cp:'Compostable required',all:'All six'};
+const CX={pop:'Population',gov:'Government',g26:'2026 governor',tg:'Target score',biz:'Business base',house:'State House'};
+const TGB=[[60,'60 and up: start here','var(--rose)'],[50,'50 to 60','color-mix(in srgb,var(--rose) 65%,var(--no))'],[40,'40 to 50','color-mix(in srgb,var(--rose) 38%,var(--no))'],[30,'30 to 40','color-mix(in srgb,var(--rose) 16%,var(--no))'],[-99,'Under 30','var(--no)']];
+const BZ=[[.15,'15% and up: heavily commercial','var(--rose)'],[.10,'10 to 15%','color-mix(in srgb,var(--rose) 65%,var(--no))'],[.06,'6 to 10%','color-mix(in srgb,var(--rose) 40%,var(--no))'],[.03,'3 to 6%','color-mix(in srgb,var(--rose) 18%,var(--no))'],[-1,'Under 3%: mostly residential','var(--no)']];const bzb=v=>BZ.findIndex(b=>v>=b[0]);
+const tgb=v=>TGB.findIndex(b=>v>=b[0]);
+const GVK=[['d90','Healey 90% and up','#0d0596'],['d80','Healey 80 to 90%','#3933e5'],['d70','Healey 70 to 80%','#584cde'],['d60','Healey 60 to 70%','#6674de'],['d50','Healey 50 to 60%','#7996e2'],['d40','Healey under 50%','#a5b0ff'],['tie','Tie','#d2b1d9'],['r40','Minogue under 50%','#ffb2b2'],['r50','Minogue 50 to 60%','#e27f7f'],['r60','Minogue 60 to 70%','#d75d5d']];const GVM=Object.fromEntries(GVK.map(x=>[x[0],x]));
+const ST={y:'Restricts',n:'Not yet',c:'Check',o:'Passed, then overturned or repealed',r:'Voted down',p:'Proposed or discussed'};
+const SC={y:'var(--yes)',n:'var(--no)',c:'var(--chk)',o:'var(--rose)',r:'#7a8299',p:'color-mix(in srgb,var(--chk) 45%,var(--no))'};
+const OPTS=m=>['y','o','r','p','c','n'];
+const GOV={council:['Council (city form)','var(--ink)'],rtm:['Representative town meeting','var(--yes)'],otm:['Open town meeting','var(--chk)']};
+const POPB=[[0,2e3,'Under 2,000'],[2e3,5e3,'2,000 to 5,000'],[5e3,1e4,'5,000 to 10,000'],[1e4,2e4,'10,000 to 20,000'],[2e4,4e4,'20,000 to 40,000'],[4e4,1e5,'40,000 to 100,000'],[1e5,1e7,'100,000 and up']];
+const HM={b:'Plastic bags',p:'Polystyrene',k:'Black plastic'};let hm='b',DT={};
+const TIER=[['All residents','var(--yes)'],['More than half','color-mix(in srgb,var(--yes) 62%,var(--no))'],['Less than half','color-mix(in srgb,var(--yes) 28%,var(--no))'],['None','var(--no)']];
+const WSC=['#1789b5','#2f9e6b','#d9622b','#7b4fb3','#c2417b','#3b6fd1','#8c7a1f','#14a3a3','#b5453a','#5a8f2b','#0f6e8c','#e0a100','#6d4c41','#e05a9b','#3f8f8f','#8a5cd6','#a35fb5'];
+let D=null,mode='p',sel=null,edits={},menuT=null,ovs={},showCty=true;
+try{edits=JSON.parse(localStorage.getItem('ma-edits')||'{}')}catch(e){}
+const F0={bmin:'',bmax:'',b:'any',p:'any',k:'any',wt:'any',ni:'any',gv:'any',gov:['council','rtm','otm'],pmin:''};let F=JSON.parse(JSON.stringify(F0)),fsort=['biz',-1];
+try{const f=JSON.parse(localStorage.getItem('ma-filter')||'null');if(f)F={...F,...f}}catch(e){}
+const fActive=()=>JSON.stringify(F)!==JSON.stringify(F0);
+const GVR={h60:['d90','d80','d70','d60'],h50:['d90','d80','d70','d60','d50','d40'],m:['r40','r50','r60']};
+const fMatch=t=>{const d=D.towns[t],bz=100*(d.biz||0);
+  if(F.bmin!==''&&bz<+F.bmin)return false;if(F.bmax!==''&&bz>+F.bmax)return false;
+  for(const m of ['b','p','k','wt','ni']){if(F[m]==='y'&&val(t,m)!=='y')return false;if(F[m]==='n'&&val(t,m)==='y')return false}
+  if(F.gv!=='any'&&!GVR[F.gv].includes(d.gv))return false;if(!F.gov.includes(d.gov))return false;
+  if(F.pmin!==''&&d.pop<+F.pmin)return false;return true};
+let adj={};try{adj=JSON.parse(localStorage.getItem('ma-adj')||'{}')}catch(e){}
+const saveAdj=()=>{try{localStorage.setItem('ma-adj',JSON.stringify(adj))}catch(e){}};
+const scv=(t,m)=>{const v=D.towns[t].sc&&D.towns[t].sc[m];return v==null?null:Math.round((v+((adj[t]||{})[m]||0))*10)/10};
+try{const s=JSON.parse(localStorage.getItem('ma-view')||'{}');if(s.mode)mode=s.mode;if(s.hm)hm=s.hm;if(s.ovs2)ovs=s.ovs2;if(s.cty!==undefined)showCty=s.cty}catch(e){}
+const save=()=>{try{localStorage.setItem('ma-edits',JSON.stringify(edits));localStorage.setItem('ma-view',JSON.stringify({mode,ovs2:ovs,cty:showCty,hm}))}catch(e){}};
+const val=(t,m)=>(edits[t]&&edits[t][m])||D.towns[t][m];
+const RM=['p','k','b','wt','ni','cp'];
+const fmt=n=>n.toLocaleString('en-US');
+function reps(t){return D.towns[t].hd.map(([d,part])=>({d,part,...D.reps[d]}))}
+function cov(d,m){let w=0,y=0;for(const[t]of DT[d]){const pw=D.towns[t].pop/D.towns[t].hd.length;w+=pw;if(val(t,m)==='y')y+=pw}return w?y/w:0}
+const nres=t=>RM.filter(m=>val(t,m)==='y').length;const dmoved=d=>DT[d].filter(([t])=>nres(t)>0).length;
+const tier=c=>c>=.999?0:c>=.5?1:c>0?2:3;
+const pct=c=>c>0&&c<.01?'<1%':Math.round(100*c)+'%';
+const short=d=>d.replace(/^(\d+) (\w{3})\w*$/,'$1 $2').replace('Barnstable, Dukes, and Nantucket','Islands');
+function popb(n){return POPB.findIndex(b=>n>=b[0]&&n<b[1])}
+function fillFor(t){const d=D.towns[t];
+  if(RM.includes(mode))return SC[val(t,mode)]||SC.n;
+  if(mode==='all'){const n=RM.filter(m=>val(t,m)==='y').length;return n?`color-mix(in srgb,var(--yes) ${Math.round(18+82*n/6)}%,var(--no))`:'var(--no)'}
+  if(mode==='pop')return `color-mix(in srgb,var(--yes) ${Math.round(8+92*popb(d.pop)/6)}%,var(--no))`;
+  if(mode==='gov')return GOV[d.gov][1];
+  if(mode==='biz')return BZ[bzb(d.biz||0)][2];
+  if(mode==='tg'){const v=scv(t,hm);return v==null?'var(--yes)':TGB[tgb(v)][2]}
+  if(mode==='g26')return d.gv?GVM[d.gv][2]:'var(--no)';
+  if(mode==='house'){const n=nres(t);return n?`color-mix(in srgb,var(--yes) ${Math.round(18+82*n/6)}%,var(--no))`:'var(--no)'}}
+function paint(){
+  for(const p of document.querySelectorAll('.town'))p.style.fill=fillFor(p.dataset.t);
+  const names=Object.keys(D.towns),N=names.length,popAll=names.reduce((s,t)=>s+D.towns[t].pop,0);
+  let leg='',title='';
+  if(RM.includes(mode)){const y=names.filter(t=>val(t,mode)==='y'),ch=names.filter(t=>val(t,mode)==='c').length,py=y.reduce((s,t)=>s+D.towns[t].pop,0);
+    title=`${y.length} of ${N} communities restrict ${R[mode].toLowerCase()}, covering ${Math.round(100*py/popAll)}% of residents`;
+    leg=OPTS(mode).map(v=>{const n=names.filter(t=>val(t,mode)===v).length;return n?`<span><i style="background:${SC[v]}"></i>${ST[v]} (${n})</span>`:''}).join('')}
+  else if(mode==='all'){const c=Array(7).fill(0);names.forEach(t=>c[RM.filter(m=>val(t,m)==='y').length]++);
+    title=`${N-c[0]} of ${N} communities restrict at least one of six plastics; ${c[0]} restrict none`;
+    leg=c.map((n,i)=>n?`<span><i style="background:${i?`color-mix(in srgb,var(--yes) ${Math.round(18+82*i/6)}%,var(--no))`:'var(--no)'}"></i>${i} of 6 (${n})</span>`:'').join('')}
+  else if(mode==='pop'){title=`${fmt(popAll)} residents across ${N} cities and towns (2020 Census)`;
+    leg=POPB.map((b,i)=>`<span><i style="background:color-mix(in srgb,var(--yes) ${Math.round(8+92*i/6)}%,var(--no))"></i>${b[2]} (${names.filter(t=>popb(D.towns[t].pop)===i).length})</span>`).join('')}
+  else if(mode==='biz'){const c=Array(5).fill(0);names.forEach(t=>c[bzb(D.towns[t].biz||0)]++);
+    title=`Business base: commercial property as a share of each town's assessed value`;
+    leg=`<b>Commercial share of assessed value (FY2026)</b>`+BZ.map(([v,l,col],i)=>`<span><i style="background:${col}"></i>${l} (${c[i]})</span>`).join('')+``}
+  else if(mode==='tg'){const c=Array(5).fill(0);let has=0;names.forEach(t=>{const v=scv(t,hm);if(v==null)has++;else c[tgb(v)]++});
+    title=`Best targets for a ${HM[hm].toLowerCase()} rule: ${c[0]} towns score 60 or more`;
+    leg=`<b>Target score for ${HM[hm].toLowerCase()} (higher is easier)</b>`+TGB.map(([v,l,col],i)=>`<span><i style="background:${col}"></i>${l} (${c[i]})</span>`).join('')+`<span><i style="background:var(--yes)"></i>Already has it (${has})</span>`}
+  else if(mode==='g26'){const c={};names.forEach(t=>{const g=D.towns[t].gv;c[g]=(c[g]||0)+1});const r=names.filter(t=>(D.towns[t].gv||'')[0]==='r').length;
+    title=`2026 governor by town: Minogue carried ${r} of ${N} communities, Healey the rest but one tie`;
+    leg=`<b>Winner and winner's share of the vote</b>`+GVK.map(([k,l,col])=>c[k]?`<span><i style="background:${col}"></i>${l} (${c[k]})</span>`:'').join('')}
+  else if(mode==='gov'){const c={};names.forEach(t=>c[D.towns[t].gov]=(c[D.towns[t].gov]||0)+1);
+    title=`${c.otm} open town meetings, ${c.rtm} representative town meetings, ${c.council} councils`;
+    leg=Object.entries(GOV).map(([k,[l,col]])=>`<span><i style="background:${col}"></i>${l} (${c[k]})</span>`).join('')}
+  else{const ds=Object.keys(D.reps),full=ds.filter(d=>dmoved(d)===DT[d].length).length,none=ds.filter(d=>!dmoved(d)).length;
+    title=`House districts: in ${full} of 160, every town has at least one plastics rule; in ${none}, no town has one yet`;
+    const c=Array(7).fill(0);names.forEach(t=>c[nres(t)]++);
+    leg=`<b>Plastics rules each town has (of six)</b>`+c.map((n,i)=>n?`<span><i style="background:${i?`color-mix(in srgb,var(--yes) ${Math.round(18+82*i/6)}%,var(--no))`:'var(--no)'}"></i>${i?i+' of 6':'None yet'} (${n} towns)</span>`:'').join('')+
+      `<span><i style="background:none;border:0;border-top:2px solid var(--ink);height:0;border-radius:0"></i>House district line</span><span><i style="background:none;border:0;border-top:3px solid var(--rose);height:0;border-radius:0"></i>Selected district</span><span class="hint" style="font-size:12px">Labels: district, then towns with a rule out of towns in the district. Zoom in to see them.</span>`}
+  const hmode=mode==='house';if(hmode)document.querySelectorAll('.hdlb').forEach(l=>{const d=l.dataset.d;l.textContent=`${short(d)} · ${dmoved(d)}/${DT[d].length}`});$('#map').classList.toggle('hmode',hmode);$('#hdg').style.display=$('#hdl').style.display=hmode?'':'none';
+  $('#title').textContent=title;$('#legend').innerHTML=leg;$('#hmg').style.display=mode==='tg'?'':'none';const fa=fActive();document.querySelectorAll('.town').forEach(p=>{const m=fa&&fMatch(p.dataset.t);p.classList.toggle('fo',fa&&!m);p.classList.toggle('fm',m);if(m)p.parentNode.appendChild(p)});$('#fsum').textContent=fa?`Filter on: ${names.filter(fMatch).length} towns ▾`:'Filter towns ▾';document.querySelectorAll('#segH button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.h===hm));summary();renderEdits();if(sel)showSide(sel)}
+function summary(){
+  if(fActive()){const G={council:'City',rtm:'Rep. TM',otm:'Open TM'};const ts=Object.keys(D.towns).filter(fMatch);
+    const key={t:t=>t,pop:t=>D.towns[t].pop,biz:t=>D.towns[t].biz||0,b:t=>val(t,'b')==='y',p:t=>val(t,'p')==='y',k:t=>val(t,'k')==='y',gv:t=>{const i=GVK.findIndex(x=>x[0]===D.towns[t].gv);return i<0?99:-i},gov:t=>D.towns[t].gov,sc:t=>scv(t,hm)??-1};
+    const [sk,sd]=fsort;ts.sort((a,b)=>{const x=key[sk](a),y=key[sk](b);return (x>y?1:x<y?-1:0)*sd||a.localeCompare(b)});
+    $('#sumh').innerHTML=`${ts.length} towns match your filter. Click a column to sort, a row to see the town. <button class="btn" id="fclr2">Clear filter</button>`;$('#fclr2').onclick=()=>$('#fclr').click();
+    const H=[['t','Town'],['pop','Residents'],['biz','Commercial'],['b','Bags'],['p','Polystyrene'],['k','Black plastic'],['gv','2026 governor'],['gov','Form'],['sc',`Target (${HM[hm].toLowerCase()})`]];
+    const pl=(t,m)=>`<span class="pill ${val(t,m)}" title="${ST[val(t,m)]}">${({y:'Yes',n:'No',c:'Check',o:'Repealed',r:'Voted down',p:'Proposed'})[val(t,m)]}</span>`;
+    $('#sum').innerHTML=`<thead><tr>${H.map(([k,l])=>`<th class="so${['pop','biz','sc'].includes(k)?' n':''}" data-k="${k}">${l}${sk===k?(sd>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+ts.map(t=>{const d=D.towns[t];return `<tr class="drow" data-t="${esc(t)}"><td>${esc(t)}</td><td class="n">${fmt(d.pop)}</td><td class="n">${(100*(d.biz||0)).toFixed(1)}%</td><td>${pl(t,'b')}</td><td>${pl(t,'p')}</td><td>${pl(t,'k')}</td><td style="font-size:13px">${d.gv?GVM[d.gv][1]:''}</td><td style="font-size:13px">${G[d.gov]}</td><td class="n">${scv(t,hm)??'Has it'}</td></tr>`}).join('')+'</tbody>';
+    $('#sum').querySelectorAll('th.so').forEach(h=>h.onclick=()=>{const k=h.dataset.k;fsort=[k,fsort[0]===k?-fsort[1]:(k==='t'||k==='gov'?1:-1)];summary()});
+    $('#sum').querySelectorAll('.drow').forEach(r=>r.onclick=()=>{select(r.dataset.t,true);$('.mapw').scrollIntoView({behavior:'smooth',block:'center'})});return}
+
+  const names=Object.keys(D.towns);
+  if(mode==='house'){
+    const rows=Object.keys(D.reps).map(d=>({d,r:D.reps[d],m:dmoved(d),ts:DT[d]})).sort((a,b)=>((a.m===a.ts.length)-(b.m===b.ts.length))||(b.m/b.ts.length-a.m/a.ts.length)||(a.ts.length-a.m-(b.ts.length-b.m)));
+    $('#sumh').textContent='Districts by how many of their towns have at least one plastics rule. Towns still to move are listed largest first.';
+    $('#sum').innerHTML=`<thead><tr><th>District</th><th>Rep</th><th class="n">Towns moved</th><th style="width:12%"></th><th>Still to move</th></tr></thead><tbody>`+rows.map(x=>{
+      const ho=x.ts.filter(([t])=>!nres(t)).sort((a,b)=>D.towns[b[0]].pop-D.towns[a[0]].pop);
+      return `<tr class="drow" data-d="${esc(x.d)}"><td>${esc(dName(x.d))}</td><td>${esc(x.r.n)} <span class="hint">(${esc(x.r.p)})</span></td><td class="n">${x.m} of ${x.ts.length}</td><td><div class="mb"><i style="width:${100*x.m/x.ts.length}%"></i></div></td><td style="font-size:13px">${ho.length?ho.map(([t,p])=>`${esc(t)}${p?' (part)':''} <span class="hint" style="font-size:12px">${fmt(D.towns[t].pop)}</span>`).join(', '):'<span class="hint">Every town has moved.</span>'}</td></tr>`}).join('')+'</tbody>';
+    $('#sum').querySelectorAll('.drow').forEach(r=>r.onclick=()=>{highlight(r.dataset.d);$('.mapw').scrollIntoView({behavior:'smooth',block:'center'})});return}
+  if(mode==='biz'){
+    $('#sumh').textContent='How the business base lines up with the rules towns have passed';
+    $('#sum').innerHTML=`<thead><tr><th>Commercial share</th><th class="n">Towns</th><th class="n">Bags</th><th class="n">Polystyrene</th><th class="n">Black plastic</th><th>Largest towns in band</th></tr></thead><tbody>`+BZ.map(([v,l,col],i)=>{const ts=names.filter(t=>bzb(D.towns[t].biz||0)===i);const big=ts.slice().sort((a,b)=>D.towns[b].pop-D.towns[a].pop).slice(0,5).join(', ');
+      return `<tr><td><i style="display:inline-block;width:12px;height:12px;border-radius:2px;background:${col};margin-right:6px;vertical-align:-1px"></i>${l}</td><td class="n">${ts.length}</td>`+['b','p','k'].map(m=>{const n=ts.filter(t=>val(t,m)==='y').length;return `<td class="n">${n} <span class="hint">(${ts.length?Math.round(100*n/ts.length):0}%)</span></td>`}).join('')+`<td style="font-size:13px">${esc(big)}</td></tr>`}).join('')+'</tbody>';return}
+  if(mode==='tg'){const G={council:'City council',rtm:'Rep. town meeting',otm:'Open town meeting'};
+    const rows=names.filter(t=>scv(t,hm)!=null&&D.towns[t].pop>=2000).sort((a,b)=>scv(b,hm)-scv(a,hm)).slice(0,40);
+    $('#sumh').textContent=`Top 40 targets for a ${HM[hm].toLowerCase()} rule (towns of 2,000 or more). Click a row to see the town.`;
+    $('#sum').innerHTML=`<thead><tr><th>Town</th><th class="n">Score</th><th>Status now</th><th class="n">Neighbors with it</th><th>2026 governor</th><th>Form</th><th class="n">Commercial</th><th>Has already</th></tr></thead><tbody>`+rows.map(t=>{const x=D.towns[t];
+      const has=['b','p','k'].filter(m=>val(t,m)==='y').map(m=>HM[m]).join(', ')||'None';
+      return `<tr class="drow" data-t="${esc(t)}"><td>${esc(t)} <span class="hint" style="font-size:12px">${fmt(x.pop)}</span></td><td class="n"><b>${scv(t,hm)}</b>${(adj[t]||{})[hm]?` <span class="hint" style="font-size:12px">(${adj[t][hm]>0?'+':''}${adj[t][hm]})</span>`:''}</td><td><span class="pill ${val(t,hm)}">${ST[val(t,hm)]}</span></td><td class="n">${Math.round(100*x.nb[hm])}%</td><td style="font-size:13px">${x.gv?GVM[x.gv][1]:''}</td><td style="font-size:13px">${G[x.gov]}</td><td class="n">${Math.round(100*(x.biz||0))}%</td><td style="font-size:13px">${has}</td></tr>`}).join('')+'</tbody>';
+    $('#sum').querySelectorAll('.drow').forEach(r=>r.onclick=()=>{select(r.dataset.t,true);$('.mapw').scrollIntoView({behavior:'smooth',block:'center'})});return}
+  if(mode==='g26'){
+    const rows=GVK.map(([k,l,col])=>{const ts=names.filter(t=>D.towns[t].gv===k);return {k,l,col,ts}}).filter(x=>x.ts.length);
+    $('#sumh').textContent='How towns voted for governor in 2026, and how many already restrict';
+    $('#sum').innerHTML=`<thead><tr><th>Vote</th><th class="n">Towns</th><th class="n">Bags</th><th class="n">Polystyrene</th><th class="n">Black plastic</th></tr></thead><tbody>`+rows.map(x=>`<tr><td><i style="display:inline-block;width:12px;height:12px;border-radius:2px;background:${x.col};margin-right:6px;vertical-align:-1px"></i>${x.l}</td><td class="n">${x.ts.length}</td>`+['b','p','k'].map(m=>{const n=x.ts.filter(t=>val(t,m)==='y').length;return `<td class="n">${n} <span class="hint">(${Math.round(100*n/x.ts.length)}%)</span></td>`}).join('')+'</tr>').join('')+'</tbody>';return}
+  const cs={};names.forEach(t=>{const d=D.towns[t];const c=cs[d.c]=cs[d.c]||{n:0,y:0,pop:0,py:0,otm:0,rtm:0,council:0};c.n++;c.pop+=d.pop;c[d.gov]++;
+    const yes=RM.includes(mode)?val(t,mode)==='y':mode==='all'?RM.every(m=>val(t,m)==='y'):false;if(yes){c.y++;c.py+=d.pop}});
+  const E=Object.entries(cs);
+  if(mode==='pop'||mode==='gov'){$('#sumh').textContent='By county';
+    $('#sum').innerHTML=`<thead><tr><th>County</th><th class="n">Towns</th><th class="n">Residents</th><th class="n">Open TM</th><th class="n">Rep TM</th><th class="n">Council</th></tr></thead><tbody>`+E.sort((a,b)=>b[1].pop-a[1].pop).map(([k,c])=>`<tr><td>${esc(k)}</td><td class="n">${c.n}</td><td class="n">${fmt(c.pop)}</td><td class="n">${c.otm}</td><td class="n">${c.rtm}</td><td class="n">${c.council}</td></tr>`).join('')+'</tbody>';return}
+  $('#sumh').textContent=`By county: ${mode==='all'?'towns restricting all six':R[mode].toLowerCase()}`;
+  $('#sum').innerHTML=`<thead><tr><th>County</th><th class="n">Towns</th><th class="n">Restrict</th><th class="n">Residents covered</th><th style="width:26%"></th></tr></thead><tbody>`+E.sort((a,b)=>b[1].py/b[1].pop-a[1].py/a[1].pop).map(([k,c])=>`<tr><td>${esc(k)}</td><td class="n">${c.n}</td><td class="n">${c.y}</td><td class="n">${Math.round(100*c.py/c.pop)}%</td><td><div class="mb"><i style="width:${100*c.py/c.pop}%"></i></div></td></tr>`).join('')+'</tbody>'}
+function showSide(t){
+  const d=D.towns[t],wsl=Object.entries(D.watersheds).filter(([k,l])=>l.includes(t)).map(([k])=>k);
+  $('#side').innerHTML=`<div><h2>${esc(t)}</h2><p class="meta">${esc(d.c)} County · ${fmt(d.pop)} residents · ${GOV[d.gov][0]}</p>${d.sc&&Object.keys(d.sc).length?`<p class="meta">Target score: ${['b','p','k'].map(m=>d.sc[m]!=null?`${HM[m].toLowerCase()} ${scv(t,m)}`:null).filter(Boolean).join(' · ')}</p>`:''}<p class="meta">Commercial property: ${(100*(d.biz||0)).toFixed(1)}% of assessed value</p>${mode==='tg'&&d.sc&&d.sc[hm]!=null?`<p class="meta">Your adjustment for ${HM[hm].toLowerCase()}: <b>${(adj[t]||{})[hm]||0}</b> <button class="btn" data-adj="-5">−5</button> <button class="btn" data-adj="5">+5</button> <button class="btn" data-adj="0">Reset</button></p>`:''}${d.gv?`<p class="meta">2026 governor: ${GVM[d.gv][1]}</p>`:''}${wsl.length?`<p class="meta">Watersheds: ${wsl.map(esc).join(', ')}</p>`:''}</div>`+
+  `<h3>Restrictions</h3>`+RM.map(m=>{const v=val(t,m),e=edits[t]&&edits[t][m];
+    return `<div class="row"><span>${R[m]}</span><span class="pill ${v}">${ST[v]}</span><small>${e?`<span class="ed">Marked by you</span> · source says ${ST[d[m]].toLowerCase()}`:esc((d.ws&&['b','p','k'].includes(m)&&d.s.tr)?'Outreach tracker':d.s[m])}</small></div>`}).join('')+
+  `<h3>State House</h3>`+reps(t).map(r=>`<div class="row"><span><button class="lnk" data-d="${esc(r.d)}">${esc(dName(r.d))}</button></span><span class="hint">${dmoved(r.d)} of ${DT[r.d].length} towns have a rule</span><small>${esc(r.n)} (${esc(r.p)})${r.part?' · covers part of '+esc(t):''}</small></div>`).join('')+
+  `<p class="hint">Right-click ${esc(t)} on the map to change its restrictions.</p>`;
+  $('#side').querySelectorAll('.lnk[data-d]').forEach(x=>x.onclick=()=>highlight(x.dataset.d));
+  $('#side').querySelectorAll('[data-adj]').forEach(x=>x.onclick=()=>{const v=+x.dataset.adj;adj[t]=adj[t]||{};adj[t][hm]=v===0?0:(adj[t][hm]||0)+v;if(!adj[t][hm])delete adj[t][hm];saveAdj();paint();showSide(t)})}
+function select(t,center){
+  if(hlD)clearHL(false);document.querySelectorAll('.town.sel').forEach(p=>p.classList.remove('sel'));sel=t;
+  const p=document.querySelector(`.town[data-t="${CSS.escape(t)}"]`);if(p){p.classList.add('sel');p.parentNode.appendChild(p)}
+  showSide(t);if(center){const d=D.towns[t];view.k=Math.max(view.k,4);view.x=d.cx;view.y=d.cy;apply()}}
+function renderEdits(){const rows=[];for(const t of Object.keys(edits).sort())for(const m of RM)if(edits[t][m])rows.push([t,m,edits[t][m]]);
+  $('#edits').innerHTML=rows.map(([t,m,v])=>`<li><b>${esc(t)}</b>: ${R[m].toLowerCase()} ${ST[v].toLowerCase()} <span class="hint">(source: ${ST[D.towns[t][m]].toLowerCase()})</span></li>`).join('');
+  $('#nomarks').hidden=rows.length>0;$('#copy').hidden=$('#clear').hidden=!rows.length;return rows}
+/* overlays */
+function drawOv(){
+  const g=$('#wsg');g.innerHTML='';Object.keys(D.wsd).forEach((k,i)=>{if(!ovs[k])return;const p=document.createElementNS(NS,'path');p.setAttribute('d',D.wsd[k]);p.setAttribute('class','wso');p.style.stroke=WSC[i%WSC.length];g.appendChild(p)});
+  $('#ctys').style.display=$('#clbls').style.display=showCty?'':'none';save()}
+function buildOv(){
+  $('#ovp').innerHTML=`<label><input type="checkbox" id="ctyc" ${showCty?'checked':''}> <span class="sw" style="border-color:var(--cty)"></span> County lines</label><hr style="border:0;border-top:1px solid var(--rule)">`+
+  Object.keys(D.wsd).map((k,i)=>`<label><input type="checkbox" data-w="${esc(k)}" ${ovs[k]?'checked':''}> <span class="sw" style="border-color:${WSC[i%WSC.length]}"></span> ${esc(k)}</label>`).join('');
+  const fsel=(id,l)=>`<div class="fr"><span>${l}</span><select data-f="${id}"><option value="any">Any</option><option value="y">Has it</option><option value="n">Does not have it</option></select></div>`;
+  $('#fp').innerHTML=`<div class="fr"><span>Commercial share</span><div class="two"><input type="number" min="0" max="100" step="1" data-f="bmin" placeholder="min %"> to <input type="number" min="0" max="100" step="1" data-f="bmax" placeholder="max %"></div></div>`+
+    [['b','Plastic bags'],['p','Polystyrene'],['k','Black plastic'],['wt','Bottled water'],['ni','Nips']].map(([k,l])=>fsel(k,l)).join('')+
+    `<div class="fr"><span>2026 governor</span><select data-f="gv"><option value="any">Any</option><option value="h60">Healey 60% and up</option><option value="h50">Healey won</option><option value="m">Minogue won</option></select></div>`+
+    `<div class="fr"><span>Form</span><div class="chk"><label><input type="checkbox" data-g="council"> City</label><label><input type="checkbox" data-g="rtm"> Rep. TM</label><label><input type="checkbox" data-g="otm"> Open TM</label></div></div>`+
+    `<div class="fr"><span>Residents</span><div class="two"><input type="number" min="0" step="500" data-f="pmin" placeholder="at least"></div></div>`+
+    `<p style="margin:8px 0 0"><button class="btn" id="fclr">Clear filter</button></p>`;
+  const fsync=()=>{$('#fp').querySelectorAll('[data-f]').forEach(e=>e.value=F[e.dataset.f]);$('#fp').querySelectorAll('[data-g]').forEach(e=>e.checked=F.gov.includes(e.dataset.g))};fsync();
+  const fapply=()=>{try{localStorage.setItem('ma-filter',JSON.stringify(F))}catch(e){}paint()};
+  $('#fp').addEventListener('input',e=>{const f=e.target.dataset.f,g=e.target.dataset.g;if(f)F[f]=e.target.value;if(g)F.gov=[...$('#fp').querySelectorAll('[data-g]')].filter(x=>x.checked).map(x=>x.dataset.g);fapply()});
+  $('#fclr').onclick=()=>{F=JSON.parse(JSON.stringify(F0));fsync();fapply()};
+  $('#ovp').addEventListener('change',e=>{if(e.target.id==='ctyc')showCty=e.target.checked;else ovs[e.target.dataset.w]=e.target.checked;drawOv()})}
+/* pan zoom */
+const view={x:760,y:365,k:1};
+function apply(){view.x=Math.min(1520,Math.max(0,view.x));view.y=Math.min(730,Math.max(0,view.y));
+  $('#vp').setAttribute('transform',`translate(${760-view.x*view.k} ${365-view.y*view.k}) scale(${view.k})`);
+  const fs=Math.min(11,4+view.k*.7)/view.k*1.5;
+  for(const l of document.querySelectorAll('.lbl')){l.style.display=(+l.dataset.a)*view.k*view.k>(view.k<2?1100:600)?'':'none';l.style.fontSize=fs+'px'}
+  document.querySelectorAll('.hdlb').forEach(l=>{l.style.fontSize=(13/view.k)+'px';l.style.strokeWidth=(3/view.k)+'px';l.style.display=view.k>=1.5?'':'none'});
+  document.querySelectorAll('.clbl').forEach(l=>l.style.fontSize=(16/Math.pow(view.k,.8))+'px')}
+function toSvg(e){const s=$('#map'),pt=s.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(s.getScreenCTM().inverse())}
+function zoomAt(f,sx,sy){const nk=Math.min(16,Math.max(1,view.k*f));const wx=view.x+(sx-760)/view.k,wy=view.y+(sy-365)/view.k;view.x=wx-(sx-760)/nk;view.y=wy-(sy-365)/nk;view.k=nk;apply()}
+function build(){
+  const names=Object.keys(D.towns).sort();$('#names').innerHTML=names.map(t=>`<option value="${esc(t)}">`).join('')+Object.entries(D.reps).sort((a,b)=>a[1].n.localeCompare(b[1].n)).map(([d,r])=>`<option value="${esc(r.n)} · ${esc(dName(d))}">`).join('');
+  for(const t of names){const d=D.towns[t];const p=document.createElementNS(NS,'path');p.setAttribute('d',d.d);p.setAttribute('class','town');p.dataset.t=t;
+    const ti=document.createElementNS(NS,'title');ti.textContent=t;p.appendChild(ti);$('#towns').appendChild(p);
+    const l=document.createElementNS(NS,'text');l.setAttribute('class','lbl');l.setAttribute('x',d.cx);l.setAttribute('y',d.cy+1.5);l.dataset.a=d.a;l.textContent=t;$('#lbls').appendChild(l)}
+  const cc={};names.forEach(t=>{const d=D.towns[t];(cc[d.c]=cc[d.c]||[]).push(d)});
+  for(const[c,dd]of Object.entries(D.counties)){const p=document.createElementNS(NS,'path');p.setAttribute('d',dd);p.setAttribute('class','cty');$('#ctys').appendChild(p);
+    if(c==='Dukes'||c==='Nantucket'||c==='Suffolk')continue;const ts=cc[c],A=ts.reduce((s,v)=>s+v.a,0);
+    const l=document.createElementNS(NS,'text');l.setAttribute('class','clbl');l.setAttribute('x',ts.reduce((s,v)=>s+v.cx*v.a,0)/A);l.setAttribute('y',ts.reduce((s,v)=>s+v.cy*v.a,0)/A);l.textContent=c;$('#clbls').appendChild(l)}
+  $('#segR').innerHTML=Object.entries(R).map(([k,l])=>`<button data-m="${k}">${l}</button>`).join('');
+  $('#segH').innerHTML=Object.entries(HM).map(([k,l])=>`<button data-h="${k}">${l}</button>`).join('');
+  $('#segH').querySelectorAll('button').forEach(b=>b.onclick=()=>{hm=b.dataset.h;save();paint();if(hlD)highlight(hlD)});
+  $('#segC').innerHTML=Object.entries(CX).map(([k,l])=>`<button data-m="${k}">${l}</button>`).join('');
+  const setMode=m=>{mode=m;document.querySelectorAll('#segR button,#segC button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===m));save();paint()};
+  document.querySelectorAll('#segR button,#segC button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.m)));
+  DT={};names.forEach(t=>D.towns[t].hd.forEach(([d,part])=>(DT[d]=DT[d]||[]).push([t,part])));
+  for(const[d,h]of Object.entries(D.hdd||{})){const p=document.createElementNS(NS,'path');p.setAttribute('d',h.d);p.setAttribute('class','hdo');$('#hdg').appendChild(p);
+    if(DT[d]&&DT[d].every(x=>x[1]))continue;const l=document.createElementNS(NS,'text');l.setAttribute('class','hdlb');l.dataset.d=d;l.setAttribute('x',h.cx);l.setAttribute('y',h.cy);l.textContent=short(d);$('#hdl').appendChild(l)}
+  buildOv();drawOv();$('#load').remove();apply();setMode(mode)}
+const svg=$('#map');let drag=null,moved=false,lp=null;
+svg.addEventListener('pointerdown',e=>{if(e.button!==0)return;drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y,t:e.target};moved=false;svg.setPointerCapture(e.pointerId);
+  if(e.pointerType!=='mouse'&&e.target.dataset.t){const t=e.target.dataset.t;lp=setTimeout(()=>{lp=null;moved=true;openMenu(t,e.clientX,e.clientY)},550)}});
+svg.addEventListener('pointermove',e=>{if(!drag)return;const r=svg.getBoundingClientRect(),s=Math.max(1520/r.width,730/r.height);
+  const dx=(e.clientX-drag.x)*s,dy=(e.clientY-drag.y)*s;if(Math.hypot(dx,dy)>3){moved=true;if(lp){clearTimeout(lp);lp=null}svg.classList.add('drag')}
+  if(moved&&!menuT){view.x=drag.vx-dx/view.k;view.y=drag.vy-dy/view.k;apply()}});
+svg.addEventListener('pointerup',()=>{if(lp){clearTimeout(lp);lp=null}svg.classList.remove('drag');if(drag&&!moved&&drag.t.dataset&&drag.t.dataset.t){const t=drag.t.dataset.t,hd=D.towns[t].hd;if(mode==='house'&&hd.length===1)highlight(hd[0][0]);else select(t,false)}drag=null});
+svg.addEventListener('wheel',e=>{e.preventDefault();const p=toSvg(e);zoomAt(e.deltaY<0?1.25:.8,p.x,p.y)},{passive:false});
+svg.addEventListener('contextmenu',e=>{e.preventDefault();const t=e.target.dataset&&e.target.dataset.t;if(t)openMenu(t,e.clientX,e.clientY)});
+function openMenu(t,x,y){menuT=t;select(t,false);const ms=RM.includes(mode)?[mode]:RM;
+  $('#menu').innerHTML=(RM.includes(mode)?'':`<div class="h">${esc(t)}: pick a restriction to change</div>`)+ms.map(m=>`<div class="h">${esc(t)}: ${R[m]}</div>`+OPTS(m).map(v=>`<button role="menuitem" data-m="${m}" data-v="${v}">${val(t,m)===v?'✓ ':''}${ST[v]}</button>`).join('')+(edits[t]&&edits[t][m]?`<button role="menuitem" data-m="${m}" data-v="reset">Reset to source</button>`:'')).join('');
+  const mn=$('#menu');mn.style.display='block';mn.style.maxHeight=(innerHeight-20)+'px';mn.style.overflowY='auto';const r=mn.getBoundingClientRect();
+  mn.style.left=Math.min(x,innerWidth-r.width-8)+'px';mn.style.top=Math.max(8,Math.min(y,innerHeight-r.height-8))+'px';mn.querySelector('button').focus()}
+function closeMenu(){$('#menu').style.display='none';menuT=null}
+$('#menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=menuT,m=b.dataset.m,v=b.dataset.v;
+  edits[t]=edits[t]||{};if(v==='reset'||v===D.towns[t][m])delete edits[t][m];else edits[t][m]=v;if(!Object.keys(edits[t]).length)delete edits[t];save();closeMenu();paint()});
+document.addEventListener('pointerdown',e=>{if(menuT&&!e.target.closest('#menu'))closeMenu();if(!e.target.closest('details.ov'))document.querySelectorAll('details.ov[open]').forEach(d=>d.open=false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+$('#zin').onclick=()=>zoomAt(1.5,view.x,view.y);$('#zout').onclick=()=>zoomAt(1/1.5,view.x,view.y);$('#zre').onclick=()=>{view.x=760;view.y=365;view.k=1;apply()};
+const ORD=['','first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth','eleventh','twelfth','thirteenth','fourteenth','fifteenth','sixteenth','seventeenth','eighteenth','nineteenth','twentieth'];
+const ordWord=w=>{w=w.toLowerCase().replace(/-/g,' ');let i=ORD.indexOf(w);if(i>0)return i;const m=w.match(/^(twenty|thirty) ?(\w+)?$/);if(m){const b=m[1]==='twenty'?20:30;if(!m[2])return b;const j=ORD.indexOf(m[2]);return j>0&&j<10?b+j:0}return 0};
+const sfx=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+const dName=d=>{const m=d.match(/^(\d+) (.+)$/);return m?`${sfx(+m[1])} ${m[2]}`:d};
+function findDistrict(q){q=q.toLowerCase().replace(/\bdistrict\b/,'').replace(/\s+/g,' ').trim();if(!q)return null;
+  const ks=Object.keys(D.reps);let k=ks.find(d=>d.toLowerCase()===q||dName(d).toLowerCase()===q);if(k)return k;
+  let m=q.match(/^(\d+)(?:st|nd|rd|th)? (.+)$/);if(m){k=ks.find(d=>d.toLowerCase()===`${+m[1]} ${m[2]}`);if(k)return k}
+  m=q.match(/^([a-z -]+?) (barnstable|berkshire|bristol|essex|franklin|hampden|hampshire|middlesex|norfolk|plymouth|suffolk|worcester)$/);
+  if(m){const n=ordWord(m[1]);k=ks.find(d=>d.toLowerCase()===`${n} ${m[2]}`);if(k)return k}
+  return ks.find(d=>D.reps[d].n.toLowerCase()===q)||ks.find(d=>D.reps[d].n.toLowerCase().split(' ').some(w=>w===q))||ks.find(d=>D.reps[d].n.toLowerCase().includes(q))||null}
+let hlD=null;
+function highlight(d){clearHL(false);hlD=d;const ts=Object.keys(D.towns).filter(t=>D.towns[t].hd.some(x=>x[0]===d));
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const t of ts){const p=document.querySelector(`.town[data-t="${CSS.escape(t)}"]`);const part=D.towns[t].hd.find(x=>x[0]===d)[1];p.classList.add('hl');
+    const b=p.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height)}
+  const g=$('#hdsel');g.innerHTML='';if(D.hdd&&D.hdd[d])for(const c of ['hdhalo','hdsel']){const q=document.createElementNS(NS,'path');q.setAttribute('d',D.hdd[d].d);q.setAttribute('class',c);g.appendChild(q)}
+  $('#map').classList.add('hlon');view.x=(x0+x1)/2;view.y=(y0+y1)/2;view.k=Math.max(1,Math.min(10,.8*Math.min(1520/(x1-x0+1),730/(y1-y0+1))));apply();
+  const r=D.reps[d],rows=DT[d].slice().sort((a,b)=>D.towns[b[0]].pop-D.towns[a[0]].pop);
+  const G={council:'city council',rtm:'rep. town meeting',otm:'open town meeting'};const AB={y:'Yes',n:'No',c:'Check',o:'Repealed',r:'Voted down',p:'Proposed'};
+  $('#side').innerHTML=`<div><p class="meta">State House district</p><h2>${esc(dName(d))}</h2><p class="meta">${esc(r.n)} (${esc(r.p)})${r.key?' · '+esc(r.key):''}</p></div>`+
+   `<div class="row"><span><b>Towns with at least one rule</b></span><span><b>${dmoved(d)} of ${DT[d].length}</b></span></div>`+
+   Object.entries(HM).map(([m,l])=>`<div class="row"><span>${l}</span><span>${DT[d].filter(([t])=>val(t,m)==='y').length} of ${DT[d].length} towns</span></div>`).join('')+
+   `<h3>Towns, largest first</h3><table class="tt"><thead><tr><th>Town</th><th>Bags</th><th>Polystyrene</th><th>Black</th></tr></thead><tbody>`+
+   rows.map(([t,p])=>{const x=D.towns[t];return `<tr><td><button class="lnk" data-t="${esc(t)}">${esc(t)}</button>${p?' (part)':''}<br><span class="hint" style="font-size:12px">${fmt(x.pop)} · ${G[x.gov]}</span></td>`+['b','p','k'].map(m=>`<td><span class="pill ${val(t,m)}" title="${ST[val(t,m)]}">${AB[val(t,m)]}</span></td>`).join('')+'</tr>'}).join('')+`</tbody></table>`+
+   (rows.some(x=>x[1])?`<p class="hint" style="margin:0">"Part" towns are split among districts; town figures are for the whole town.</p>`:'')+
+   `<p><button class="btn" id="clrhl">Clear highlight</button></p>`;
+  $('#clrhl').onclick=()=>clearHL(true);
+  $('#side').querySelectorAll('.lnk').forEach(b=>b.onclick=()=>{clearHL(false);select(b.dataset.t,true)})}
+function clearHL(reset){document.querySelectorAll('.town.hl').forEach(p=>p.classList.remove('hl','hlp'));$('#hdsel').innerHTML='';$('#map').classList.remove('hlon');hlD=null;if(reset){$('#side').innerHTML='<div><h2>Pick a town</h2><p class="meta">Click any town on the map, or search above.</p></div>'}}
+$('#find').addEventListener('submit',e=>{e.preventDefault();const raw=$('#q').value.trim();const q=raw.toLowerCase();if(!q)return;const n=Object.keys(D.towns);
+  const lab=raw.match(/^(.+?) · (.+)$/);if(lab){const d=findDistrict(lab[2]);if(d)return highlight(d)}
+  const t=n.find(x=>x.toLowerCase()===q);if(t){clearHL(false);return select(t,true)}
+  const d=findDistrict(raw);if(d)return highlight(d);
+  const t2=n.find(x=>x.toLowerCase().startsWith(q));if(t2){clearHL(false);select(t2,true)}});
+$('#q').addEventListener('change',()=>$('#find').requestSubmit());
+$('#copy').onclick=async()=>{const txt=renderEdits().map(([t,m,v])=>`${t}: ${R[m].toLowerCase()} ${ST[v].toLowerCase()}`).join('\n');try{await navigator.clipboard.writeText(txt);$('#copied').textContent='Copied.'}catch(e){$('#copied').textContent='Copy failed; select the list instead.'}};
+$('#clear').onclick=()=>{edits={};save();paint()};
+fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{D=j;build()}).catch(()=>{$('#load').textContent='The town data did not load. Reload the page to try again.'});
+}
+</script>
+</body>
+</html>
