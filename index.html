@@ -122,15 +122,15 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   <div><h3>Your marks</h3><p class="hint" id="nomarks">None yet. Right-click a town on the map to fill in a restriction.</p><ul id="edits" style="font-size:15px;padding-left:18px"></ul>
     <p><button class="btn" id="copy" hidden>Copy marks</button><button class="btn" id="clear" hidden>Clear all marks</button> <span id="copied" class="hint"></span></p></div>
 </section>
-<p class="src">Sources: Sierra Club Massachusetts lists for polystyrene (May 2025), plastic bags (through Oct 2024), bottled water (June 2024) and food ware rules; town records and news for nips and black plastic; the outreach tracker for the 36 SuAsCo towns; 2020 Census population and form of government (Wikipedia list of Massachusetts municipalities); commercial share of assessed value from DLS FY2026 levies by class, converted with FY2025 tax rates; 2026 governor results by town read from a results map you supplied (winner and share band only, not vote counts); House districts from the Secretary of the Commonwealth (2022 lines), members as of 2026; district outlines are built from the town outlines, so towns split among districts are striped and the lines inside cities are not drawn; district coverage counts a split town's residents evenly across its districts; watershed town lists from the state (Charles, Nashua, Millers), watershed associations, Mass Rivers Alliance and USGS; the Chicopee list is partly compiled from its subbasins. Town outlines were traced from a county town map and are approximate, especially around Boston.</p>
+<p class="src">Sources: Skip the Stuff from the Rethink Disposables / Clean Water Action municipal spreadsheet (Dec 2026) and town records; Sierra Club Massachusetts lists for polystyrene (May 2025), plastic bags (through Oct 2024), bottled water (June 2024) and food ware rules; town records and news for nips and black plastic; the outreach tracker for the 36 SuAsCo towns; 2020 Census population and form of government (Wikipedia list of Massachusetts municipalities); commercial share of assessed value from DLS FY2026 levies by class, converted with FY2025 tax rates; 2026 governor results by town read from a results map you supplied (winner and share band only, not vote counts); House districts from the Secretary of the Commonwealth (2022 lines), members as of 2026; district outlines are built from the town outlines, so towns split among districts are striped and the lines inside cities are not drawn; district coverage counts a split town's residents evenly across its districts; watershed town lists from the state (Charles, Nashua, Millers), watershed associations, Mass Rivers Alliance and USGS; the Chicopee list is partly compiled from its subbasins. Town outlines were traced from a county town map and are approximate, especially around Boston.</p>
 
 <script>
 {
 const NS='http://www.w3.org/2000/svg',$=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const R={p:'Polystyrene',k:'Black plastic',b:'Plastic bags',wt:'Bottled water',ni:'Nips',cp:'Compostable required',all:'All six'};
+const R={p:'Polystyrene',k:'Black plastic',b:'Plastic bags',wt:'Bottled water',ni:'Nips',cp:'Compostable required',sts:'Skip the Stuff',all:'All seven'};
 const CX={pop:'Population',gov:'Government',g26:'2026 governor',tg:'Target score',biz:'Business base',house:'State House'};
-const TGB=[[60,'60 and up: start here','var(--rose)'],[50,'50 to 60','color-mix(in srgb,var(--rose) 65%,var(--no))'],[40,'40 to 50','color-mix(in srgb,var(--rose) 38%,var(--no))'],[30,'30 to 40','color-mix(in srgb,var(--rose) 16%,var(--no))'],[-99,'Under 30','var(--no)']];
+const TGB=[[50,'50 and up: start here','var(--rose)'],[40,'40 to 50','color-mix(in srgb,var(--rose) 65%,var(--no))'],[30,'30 to 40','color-mix(in srgb,var(--rose) 38%,var(--no))'],[20,'20 to 30','color-mix(in srgb,var(--rose) 16%,var(--no))'],[-99,'Under 20','var(--no)']];
 const BZ=[[.15,'15% and up: heavily commercial','var(--rose)'],[.10,'10 to 15%','color-mix(in srgb,var(--rose) 65%,var(--no))'],[.06,'6 to 10%','color-mix(in srgb,var(--rose) 40%,var(--no))'],[.03,'3 to 6%','color-mix(in srgb,var(--rose) 18%,var(--no))'],[-1,'Under 3%: mostly residential','var(--no)']];const bzb=v=>BZ.findIndex(b=>v>=b[0]);
 const tgb=v=>TGB.findIndex(b=>v>=b[0]);
 const GVK=[['d90','Healey 90% and up','#0d0596'],['d80','Healey 80 to 90%','#3933e5'],['d70','Healey 70 to 80%','#584cde'],['d60','Healey 60 to 70%','#6674de'],['d50','Healey 50 to 60%','#7996e2'],['d40','Healey under 50%','#a5b0ff'],['tie','Tie','#d2b1d9'],['r40','Minogue under 50%','#ffb2b2'],['r50','Minogue 50 to 60%','#e27f7f'],['r60','Minogue 60 to 70%','#d75d5d']];const GVM=Object.fromEntries(GVK.map(x=>[x[0],x]));
@@ -159,7 +159,7 @@ const scv=(t,m)=>{const v=D.towns[t].sc&&D.towns[t].sc[m];return v==null?null:Ma
 try{const s=JSON.parse(localStorage.getItem('ma-view')||'{}');if(s.mode)mode=s.mode;if(s.hm)hm=s.hm;if(s.ovs2)ovs=s.ovs2;if(s.cty!==undefined)showCty=s.cty}catch(e){}
 const save=()=>{try{localStorage.setItem('ma-edits',JSON.stringify(edits));localStorage.setItem('ma-view',JSON.stringify({mode,ovs2:ovs,cty:showCty,hm}))}catch(e){}};
 const val=(t,m)=>(edits[t]&&edits[t][m])||D.towns[t][m];
-const RM=['p','k','b','wt','ni','cp'];
+const RM=['p','k','b','wt','ni','cp','sts'];
 const fmt=n=>n.toLocaleString('en-US');
 function reps(t){return D.towns[t].hd.map(([d,part])=>({d,part,...D.reps[d]}))}
 function cov(d,m){let w=0,y=0;for(const[t]of DT[d]){const pw=D.towns[t].pop/D.towns[t].hd.length;w+=pw;if(val(t,m)==='y')y+=pw}return w?y/w:0}
@@ -170,30 +170,30 @@ const short=d=>d.replace(/^(\d+) (\w{3})\w*$/,'$1 $2').replace('Barnstable, Duke
 function popb(n){return POPB.findIndex(b=>n>=b[0]&&n<b[1])}
 function fillFor(t){const d=D.towns[t];
   if(RM.includes(mode))return SC[val(t,mode)]||SC.n;
-  if(mode==='all'){const n=RM.filter(m=>val(t,m)==='y').length;return n?`color-mix(in srgb,var(--yes) ${Math.round(18+82*n/6)}%,var(--no))`:'var(--no)'}
+  if(mode==='all'){const n=RM.filter(m=>val(t,m)==='y').length;return n?`color-mix(in srgb,var(--yes) ${Math.round(18+82*n/7)}%,var(--no))`:'var(--no)'}
   if(mode==='pop')return `color-mix(in srgb,var(--yes) ${Math.round(8+92*popb(d.pop)/6)}%,var(--no))`;
   if(mode==='gov')return GOV[d.gov][1];
   if(mode==='biz')return BZ[bzb(d.biz||0)][2];
   if(mode==='tg'){const v=scv(t,hm);return v==null?'var(--yes)':TGB[tgb(v)][2]}
   if(mode==='g26')return d.gv?GVM[d.gv][2]:'var(--no)';
-  if(mode==='house'){const n=nres(t);return n?`color-mix(in srgb,var(--yes) ${Math.round(18+82*n/6)}%,var(--no))`:'var(--no)'}}
+  if(mode==='house'){const n=nres(t);return n?`color-mix(in srgb,var(--yes) ${Math.round(18+82*n/7)}%,var(--no))`:'var(--no)'}}
 function paint(){
   for(const p of document.querySelectorAll('.town'))p.style.fill=fillFor(p.dataset.t);
   const names=Object.keys(D.towns),N=names.length,popAll=names.reduce((s,t)=>s+D.towns[t].pop,0);
   let leg='',title='';
   if(RM.includes(mode)){const y=names.filter(t=>val(t,mode)==='y'),ch=names.filter(t=>val(t,mode)==='c').length,py=y.reduce((s,t)=>s+D.towns[t].pop,0);
-    title=`${y.length} of ${N} communities restrict ${R[mode].toLowerCase()}, covering ${Math.round(100*py/popAll)}% of residents`;
+    title=`${y.length} of ${N} communities ${mode==='sts'?'have a Skip the Stuff rule':'restrict '+R[mode].toLowerCase()}, covering ${Math.round(100*py/popAll)}% of residents`;
     leg=OPTS(mode).map(v=>{const n=names.filter(t=>val(t,mode)===v).length;return n?`<span><i style="background:${SC[v]}"></i>${ST[v]} (${n})</span>`:''}).join('')}
-  else if(mode==='all'){const c=Array(7).fill(0);names.forEach(t=>c[RM.filter(m=>val(t,m)==='y').length]++);
-    title=`${N-c[0]} of ${N} communities restrict at least one of six plastics; ${c[0]} restrict none`;
-    leg=c.map((n,i)=>n?`<span><i style="background:${i?`color-mix(in srgb,var(--yes) ${Math.round(18+82*i/6)}%,var(--no))`:'var(--no)'}"></i>${i} of 6 (${n})</span>`:'').join('')}
+  else if(mode==='all'){const c=Array(8).fill(0);names.forEach(t=>c[RM.filter(m=>val(t,m)==='y').length]++);
+    title=`${N-c[0]} of ${N} communities restrict at least one of seven plastics; ${c[0]} restrict none`;
+    leg=c.map((n,i)=>n?`<span><i style="background:${i?`color-mix(in srgb,var(--yes) ${Math.round(18+82*i/7)}%,var(--no))`:'var(--no)'}"></i>${i} of 7 (${n})</span>`:'').join('')}
   else if(mode==='pop'){title=`${fmt(popAll)} residents across ${N} cities and towns (2020 Census)`;
     leg=POPB.map((b,i)=>`<span><i style="background:color-mix(in srgb,var(--yes) ${Math.round(8+92*i/6)}%,var(--no))"></i>${b[2]} (${names.filter(t=>popb(D.towns[t].pop)===i).length})</span>`).join('')}
   else if(mode==='biz'){const c=Array(5).fill(0);names.forEach(t=>c[bzb(D.towns[t].biz||0)]++);
     title=`Business base: commercial property as a share of each town's assessed value`;
     leg=`<b>Commercial share of assessed value (FY2026)</b>`+BZ.map(([v,l,col],i)=>`<span><i style="background:${col}"></i>${l} (${c[i]})</span>`).join('')+``}
   else if(mode==='tg'){const c=Array(5).fill(0);let has=0;names.forEach(t=>{const v=scv(t,hm);if(v==null)has++;else c[tgb(v)]++});
-    title=`Best targets for a ${HM[hm].toLowerCase()} rule: ${c[0]} towns score 60 or more`;
+    title=`Best targets for a ${HM[hm].toLowerCase()} rule: ${c[0]} towns score 50 or more`;
     leg=`<b>Target score for ${HM[hm].toLowerCase()} (higher is easier)</b>`+TGB.map(([v,l,col],i)=>`<span><i style="background:${col}"></i>${l} (${c[i]})</span>`).join('')+`<span><i style="background:var(--yes)"></i>Already has it (${has})</span>`}
   else if(mode==='g26'){const c={};names.forEach(t=>{const g=D.towns[t].gv;c[g]=(c[g]||0)+1});const r=names.filter(t=>(D.towns[t].gv||'')[0]==='r').length;
     title=`2026 governor by town: Minogue carried ${r} of ${N} communities, Healey the rest but one tie`;
@@ -203,8 +203,8 @@ function paint(){
     leg=Object.entries(GOV).map(([k,[l,col]])=>`<span><i style="background:${col}"></i>${l} (${c[k]})</span>`).join('')}
   else{const ds=Object.keys(D.reps),full=ds.filter(d=>dmoved(d)===DT[d].length).length,none=ds.filter(d=>!dmoved(d)).length;
     title=`House districts: in ${full} of 160, every town has at least one plastics rule; in ${none}, no town has one yet`;
-    const c=Array(7).fill(0);names.forEach(t=>c[nres(t)]++);
-    leg=`<b>Plastics rules each town has (of six)</b>`+c.map((n,i)=>n?`<span><i style="background:${i?`color-mix(in srgb,var(--yes) ${Math.round(18+82*i/6)}%,var(--no))`:'var(--no)'}"></i>${i?i+' of 6':'None yet'} (${n} towns)</span>`:'').join('')+
+    const c=Array(8).fill(0);names.forEach(t=>c[nres(t)]++);
+    leg=`<b>Plastics rules each town has (of seven)</b>`+c.map((n,i)=>n?`<span><i style="background:${i?`color-mix(in srgb,var(--yes) ${Math.round(18+82*i/7)}%,var(--no))`:'var(--no)'}"></i>${i?i+' of 7':'None yet'} (${n} towns)</span>`:'').join('')+
       `<span><i style="background:none;border:0;border-top:2px solid var(--ink);height:0;border-radius:0"></i>House district line</span><span><i style="background:none;border:0;border-top:3px solid var(--rose);height:0;border-radius:0"></i>Selected district</span><span class="hint" style="font-size:12px">Labels: district, then towns with a rule out of towns in the district. Zoom in to see them.</span>`}
   const hmode=mode==='house';if(hmode)document.querySelectorAll('.hdlb').forEach(l=>{const d=l.dataset.d;l.textContent=`${short(d)} · ${dmoved(d)}/${DT[d].length}`});$('#map').classList.toggle('hmode',hmode);$('#hdg').style.display=$('#hdl').style.display=hmode?'':'none';
   $('#title').textContent=title;$('#legend').innerHTML=leg;$('#hmg').style.display=mode==='tg'?'':'none';const fa=fActive();document.querySelectorAll('.town').forEach(p=>{const m=fa&&fMatch(p.dataset.t);p.classList.toggle('fo',fa&&!m);p.classList.toggle('fm',m);if(m)p.parentNode.appendChild(p)});$('#fsum').textContent=fa?`Filter on: ${names.filter(fMatch).length} towns ▾`:'Filter towns ▾';document.querySelectorAll('#segH button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.h===hm));summary();renderEdits();if(sel)showSide(sel)}
@@ -247,7 +247,7 @@ function summary(){
   const E=Object.entries(cs);
   if(mode==='pop'||mode==='gov'){$('#sumh').textContent='By county';
     $('#sum').innerHTML=`<thead><tr><th>County</th><th class="n">Towns</th><th class="n">Residents</th><th class="n">Open TM</th><th class="n">Rep TM</th><th class="n">Council</th></tr></thead><tbody>`+E.sort((a,b)=>b[1].pop-a[1].pop).map(([k,c])=>`<tr><td>${esc(k)}</td><td class="n">${c.n}</td><td class="n">${fmt(c.pop)}</td><td class="n">${c.otm}</td><td class="n">${c.rtm}</td><td class="n">${c.council}</td></tr>`).join('')+'</tbody>';return}
-  $('#sumh').textContent=`By county: ${mode==='all'?'towns restricting all six':R[mode].toLowerCase()}`;
+  $('#sumh').textContent=`By county: ${mode==='all'?'towns restricting all seven':R[mode].toLowerCase()}`;
   $('#sum').innerHTML=`<thead><tr><th>County</th><th class="n">Towns</th><th class="n">Restrict</th><th class="n">Residents covered</th><th style="width:26%"></th></tr></thead><tbody>`+E.sort((a,b)=>b[1].py/b[1].pop-a[1].py/a[1].pop).map(([k,c])=>`<tr><td>${esc(k)}</td><td class="n">${c.n}</td><td class="n">${c.y}</td><td class="n">${Math.round(100*c.py/c.pop)}%</td><td><div class="mb"><i style="width:${100*c.py/c.pop}%"></i></div></td></tr>`).join('')+'</tbody>'}
 function showSide(t){
   const d=D.towns[t],wsl=Object.entries(D.watersheds).filter(([k,l])=>l.includes(t)).map(([k])=>k);
